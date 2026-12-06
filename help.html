@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Help · Graph Builder</title>
+<meta name="description" content="How Graph Builder works, and its keyboard shortcuts.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230E1221'/%3E%3Cpath d='M7 25V6' stroke='%235CC8FF' stroke-width='2.4' stroke-linecap='round'/%3E%3Cpath d='M7 25h19' stroke='%23FF9A62' stroke-width='2.4' stroke-linecap='round'/%3E%3Cpath d='M18 25v-11M7 14h11' stroke='%23EEF1F8' stroke-opacity='.4' stroke-width='1.4' stroke-dasharray='2 2'/%3E%3Ccircle cx='18' cy='14' r='3.6' fill='%23F4F1FF'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="css/styles.css?v=20261206-0121">
+<script>
+  // The same light or dark as the app
+  try {
+    const saved = JSON.parse(localStorage.getItem('graph-builder.settings') || '{}');
+    if (saved.theme === 'light' || saved.theme === 'dark') document.documentElement.dataset.theme = saved.theme;
+  } catch {}
+</script>
+<style>
+  /* A page to read: normal sizes, and it scrolls */
+  :root { --u: 1px; }
+  body { overflow: auto; line-height: 1.6; font-size: 17px; }
+  .help { max-width: 680px; margin: 0 auto; padding: 56px 24px 96px; }
+  .help-top { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 48px; }
+  .help-name { display: flex; align-items: center; gap: 12px; font-weight: 600; font-size: 18px; }
+  .help-name svg { width: 32px; height: 32px; }
+  .help-back { height: 40px; display: inline-grid; place-items: center; text-decoration: none; }
+  h1 { font-size: 40px; line-height: 1.15; font-weight: 600; margin: 0 0 16px; letter-spacing: -0.01em; }
+  h2 { font-size: 24px; line-height: 1.25; font-weight: 600; margin: 56px 0 12px; }
+  p, li { color: var(--text); }
+  p { margin: 0 0 14px; }
+  .lead { font-size: 20px; color: var(--muted); }
+  strong { font-weight: 600; }
+  ul { padding-left: 22px; margin: 0 0 14px; }
+  li { margin-bottom: 6px; }
+  .mode { margin-bottom: 18px; }
+  .xc { color: var(--x); } .yc { color: var(--y); }
+  .math { font-weight: 600; white-space: nowrap; }
+  a { color: inherit; text-underline-offset: 3px; }
+  .help kbd { min-width: 30px; height: 30px; padding: 0 8px; border-radius: 7px; font-size: 14px; }
+  .help kbd.wide { min-width: 70px; }
+  .shortcuts { width: 100%; border-collapse: collapse; margin-top: 8px; }
+  .shortcuts td { padding: 9px 0; border-bottom: 1px solid var(--line); vertical-align: middle; }
+  .shortcuts td:first-child { width: 150px; white-space: nowrap; }
+  .shortcuts td:first-child kbd + kbd { margin-left: 4px; }
+  .shortcuts .to { margin: 0 6px; color: var(--muted); font-size: 14px; }
+  .shortcuts td:last-child { color: var(--muted); }
+  .foot { margin-top: 64px; color: var(--muted); font-size: 15px; }
+</style>
+</head>
+<body>
+<main class="help">
+  <div class="help-top">
+    <div class="help-name">
+      <svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="7" fill="#0E1221"/><path d="M7 25V6" stroke="#5CC8FF" stroke-width="2.4" stroke-linecap="round"/><path d="M7 25h19" stroke="#FF9A62" stroke-width="2.4" stroke-linecap="round"/><path d="M18 25v-11M7 14h11" stroke="#EEF1F8" stroke-opacity=".4" stroke-width="1.4" stroke-dasharray="2 2"/><circle cx="18" cy="14" r="3.6" fill="#F4F1FF"/></svg>
+      Graph Builder
+    </div>
+    <a class="btn help-back" href="./">Open the app</a>
+  </div>
+
+  <h1>How it works</h1>
+  <p class="lead">Graph Builder walks a dot <span class="xc">over x</span>, then <span class="yc">up y</span>, to land on its point. Two patterns fill a table and drop onto the grid as points. A line plot's X's even out into a fair share.</p>
+  <p>It's made for a projector at the front of a room: big numbers, few words, and almost everything can be done from the keyboard. There's nothing to install and no account to make.</p>
+  <p>x is always <span class="xc">orange</span> and y is always <span class="yc">blue</span>: the x-axis and its numbers, the walk over, and the guide that runs up from the x-axis are orange; the y-axis, the walk up, and the guide across are blue.</p>
+
+  <h2>Six ways to use it</h2>
+  <p class="mode"><strong>Plot.</strong> Set x and y, then press Plot. The dot appears at 0 and walks over x one line at a time, turns, and walks up y, while "Over" and "Up" count along on the right. Clicking a crossing on the grid plots that point. Random point picks one anywhere, and about one in five sits on an axis, because points like (4, 0) are the ones students most often get wrong. Swap plots (5, 3) beside (3, 5), so the class sees that order matters. Undo takes away the newest point and Clear takes away all of them. Hide set to Point keeps a "?" in the card while the dot walks, so the class names the point from the walk.</p>
+  <p class="mode"><strong>Patterns.</strong> Two rules, such as "start 0, add 3" and "start 0, add 6", fill a table side by side. Next adds one row, and its pair drops onto the grid as a point; the class can predict each row first. Fill adds the rest. When the table is full, Reveal shows how the patterns are related: a chip like "× 2" slides in on every row, steps appear between the points, a line runs through them, and the card fills. Random rules deals new ones (Times, Plus or Any). Hide set to Rule B puts a "?" in place of B's add, so the class finds the rule from the numbers. Scale: Same uses one scale for both axes, so a faster pattern looks steeper; Fit gives each axis its own.</p>
+  <p class="mode"><strong>Solve.</strong> Predict, then reveal. In Name it, a point appears with no label and the class says what it is. In Place it, the card gives the point and the class says where it goes; click the crossing they name to mark the guess. Reveal walks the dot there, and a wrong guess stays as a coral ring with its own label, so the class can compare (7, 4) with (4, 7). Difficulty picks 0 to 10, counting by 2, counting by 5, or a mix. Hide set to Everything hides the axis numbers too, except 0, so the class counts grid lines. There's a timer if you want one; it never gives the answer away.</p>
+  <p class="mode"><strong>Find.</strong> Pick a rule, like <span class="math"><span class="xc">x</span> + <span class="yc">y</span> = 7</span>. The class looks for every point that fits. Enter a student's point and press Check, or click the crossing they name. A right point drops onto the grid and goes on the shelf; a point already found pulses; a wrong one shows as a coral ring with the working, such as "2 + 6 = 8, not 7". When every point is found and they make a straight line, the line appears. Show the rest adds the missing points in outline. Hide set to How many keeps the total a secret ("3 of ? found").</p>
+  <p class="mode"><strong>Missing.</strong> All but one number is given. Coordinate shows a point with one number as "?"; the guide from the known number shows where to read the other one off the grid. Term shows a pattern table with one term as "?". Reveal counts to the answer: the dot walks the missing way step by step, or the working skip counts down the column. Hide set to Answer runs the reveal but keeps the "?", so the class says it first; All folds away the working too.</p>
+  <p class="mode"><strong>Line plot.</strong> X's stack over a number line marked in halves, quarters or eighths. Plot sends each value down from the strip above to its mark. Then Reveal answers the question you chose. Share it out evens the X's out, one pair at a time, until every X stands in one stack at the fair share; nothing is lost on the way. Total adds the stacks up. Most minus least spans a bracket from the smallest X to the biggest. Click a mark to add an X, and click an X to take it away. Random data deals 6 to 12 values whose fair share always lands on a mark.</p>
+
+  <h2>Stories</h2>
+  <p>The Story switch beside the modes gives the numbers a real-world meaning. Each axis gets a title, such as Hours and Dollars, cards add the units ("3 hours, $24"), and questions use the story's words ("Where is the library?"). The small arrow beside the switch picks the story: Map, Earning, Recipe, Growing or Trip for the grid, and Beakers, Ribbon, Rain or Bugs for the line plot. Find has no story.</p>
+
+  <h2>Settings</h2>
+  <p>The button with two sliders, at the top right, opens Settings.</p>
+  <ul>
+    <li>Light or dark, a background, and the point colors.</li>
+    <li>Quadrants: First only (0 and up) or All four, which puts 0 in the middle and lets the walk go left and down. All four works in Plot, Solve, Find and Missing; Patterns, Line plot and stories always use the first quadrant. Find gets two more rules with four quadrants: a quadrant, and the flips of a point.</li>
+    <li>Point labels: on every point, only the newest, or none. Guides: keep them, or let them fade a moment after a point lands. Grid lines: thin, medium or thick.</li>
+    <li>Show or hide Solve's timer, and turn the sounds on or off.</li>
+    <li>Reset settings puts everything back the way it started.</li>
+  </ul>
+  <p>Also on the main screen: Slow, Normal or Fast, at the bottom left. Pause, under the grid, stops a walk, a fill or a share-out partway, so the class can talk about it.</p>
+
+  <h2>Keyboard shortcuts</h2>
+  <table class="shortcuts">
+    <tbody>
+      <tr><td><kbd class="wide">Space</kbd></td><td>Plot, Next, Reveal or Check</td></tr>
+      <tr><td><kbd>1</kbd><span class="to">to</span><kbd>6</kbd></td><td>Plot, Patterns, Solve, Find, Missing, Line plot</td></tr>
+      <tr><td><kbd aria-label="Left arrow">←</kbd><kbd aria-label="Right arrow">→</kbd></td><td>x down or up by one line</td></tr>
+      <tr><td><kbd aria-label="Up arrow">↑</kbd><kbd aria-label="Down arrow">↓</kbd></td><td>y up or down by one line</td></tr>
+      <tr><td><kbd>P</kbd></td><td>Pause or play</td></tr>
+      <tr><td><kbd>H</kbd></td><td>Hide or show, in every mode</td></tr>
+      <tr><td><kbd>R</kbd></td><td>Random point, rules, data, or a new problem</td></tr>
+      <tr><td><kbd>S</kbd></td><td>Swap x and y (Plot)</td></tr>
+      <tr><td><kbd>L</kbd></td><td>The line through the points (Patterns, Find)</td></tr>
+      <tr><td><kbd>Z</kbd></td><td>Undo the newest point or X</td></tr>
+      <tr><td><kbd>T</kbd></td><td>Start or stop the timer (Solve)</td></tr>
+      <tr><td><kbd>J</kbd></td><td>Story on or off</td></tr>
+      <tr><td><kbd>G</kbd></td><td>Guides: keep or fade</td></tr>
+      <tr><td><kbd>C</kbd></td><td>Next point colors (with Shift, the ones before)</td></tr>
+      <tr><td><kbd>D</kbd></td><td>Light or dark</td></tr>
+      <tr><td><kbd>M</kbd></td><td>Sound on or off</td></tr>
+      <tr><td><kbd>?</kbd></td><td>Show the shortcuts in the app</td></tr>
+      <tr><td><kbd class="wide">Esc</kbd></td><td>Close a menu or a sheet</td></tr>
+    </tbody>
+  </table>
+  <p style="margin-top: 14px; color: var(--muted)">Shortcuts do nothing while you're typing in a number box, so typing a number never sets one off.</p>
+
+  <h2>A few tips</h2>
+  <ul>
+    <li>Slow speed gives the class time to count along with the walk.</li>
+    <li>In Plot, ask the class to predict where Swap will land before you press it.</li>
+    <li>In Patterns, hide Rule B, fill three rows, and ask what B adds each time.</li>
+    <li>In Find, x × y = 12 makes no line. Ask the class why the other rules do.</li>
+  </ul>
+
+  <h2>Your privacy</h2>
+  <p>There are no accounts and no tracking, and the app never sends anything anywhere. Your settings, like colors and speed, are saved in this browser and nowhere else. Clearing the browser's data forgets them.</p>
+
+  <p class="foot"><a href="./">Back to Graph Builder</a></p>
+</main>
+</body>
+</html>
