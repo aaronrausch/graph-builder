@@ -74,7 +74,9 @@ export function createLinePlotMode(ctx) {
 
   // The beakers example from the spec: 1/4, 1/2 ×3, 3/4 ×3 and 1
   const SAMPLE = [[1, 4], [1, 2], [1, 2], [1, 2], [3, 4], [3, 4], [3, 4], [1, 1]];
+  let held = null; // the line's ends while X's are changed by hand (see range)
   function setData(values, { step = null } = {}) {
+    held = null;
     items = values.map((value) => ({ id: nextId++, value: simplify(value), shown: false, seq: 0 }));
     if (step) setMarks(Math.max(2, Math.min(8, step)));
   }
@@ -136,11 +138,16 @@ export function createLinePlotMode(ctx) {
   const shownItems = () => items.filter((it) => it.shown);
   const step = () => Math.max(marks, stepFor(values().length ? values() : [[1, 2]]));
 
-  // The line's ends, in numbers
+  // The line's ends, in numbers. While X's are added, taken away or cleared
+  // by hand, the line holds still, so the next click lands where it points.
+  // New data fits the line to itself again.
   function range() {
+    if (held && values().every((v) => valueOf(v) >= held[0] - 1e-9 && valueOf(v) <= held[1] + 1e-9)) return held;
+    held = null;
     const [lo, hi] = lineRange(values());
     return [valueOf(lo), valueOf(hi)];
   }
+  const hold = () => { held = range(); };
 
   // Where things go, in stage px
   function geo() {
@@ -423,6 +430,7 @@ export function createLinePlotMode(ctx) {
 
   function addAt(value) {
     if (current?.running) stop();
+    hold();
     seq += 1;
     items.push({ id: nextId++, value: simplify(value), shown: true, seq });
     sound.tick();
@@ -431,6 +439,7 @@ export function createLinePlotMode(ctx) {
 
   function removeItem(id) {
     if (current?.running) stop();
+    hold();
     items = items.filter((it) => it.id !== id);
     changed();
   }
@@ -444,6 +453,7 @@ export function createLinePlotMode(ctx) {
 
   function clearAll() {
     stop();
+    hold();
     items = [];
     changed();
   }

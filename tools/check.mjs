@@ -122,19 +122,28 @@ async function devtoolsPort() {
 }
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-// A small DevTools client for one page, in a window of its own (so two
-// pages can run side by side, each drawing as if it were in front)
+// A small DevTools client for one page, in a window and a browser context
+// of its own: two pages can run side by side, each drawing as if it were in
+// front, and neither sees the other's saved settings
 async function openPage(port) {
   const { webSocketDebuggerUrl } = await (await fetch(`http://127.0.0.1:${port}/json/version`)).json();
   const browser = new WebSocket(webSocketDebuggerUrl);
   await new Promise((r, j) => { browser.onopen = r; browser.onerror = j; });
-  const targetId = await new Promise((resolve, reject) => {
-    browser.onmessage = (event) => {
-      const msg = JSON.parse(event.data);
-      if (msg.id === 1) msg.error ? reject(new Error(msg.error.message)) : resolve(msg.result.targetId);
-    };
-    browser.send(JSON.stringify({ id: 1, method: 'Target.createTarget', params: { url: 'about:blank', newWindow: true } }));
+  let n = 0;
+  const pending = new Map();
+  browser.onmessage = (event) => {
+    const msg = JSON.parse(event.data);
+    const p = pending.get(msg.id);
+    if (!p) return;
+    pending.delete(msg.id);
+    msg.error ? p.reject(new Error(msg.error.message)) : p.resolve(msg.result);
+  };
+  const call = (method, params) => new Promise((resolve, reject) => {
+    pending.set(++n, { resolve, reject });
+    browser.send(JSON.stringify({ id: n, method, params }));
   });
+  const { browserContextId } = await call('Target.createBrowserContext', {});
+  const { targetId } = await call('Target.createTarget', { url: 'about:blank', newWindow: true, browserContextId });
   browser.close();
   const ws = new WebSocket(`ws://127.0.0.1:${port}/devtools/page/${targetId}`);
   await new Promise((r, j) => { ws.onopen = r; ws.onerror = j; });

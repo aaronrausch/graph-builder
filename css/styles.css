@@ -1032,6 +1032,8 @@ a.btn { display: inline-flex; align-items: center; text-decoration: none; }
 .lp-tick { stroke: var(--text); stroke-width: max(1.5px, calc(2 * var(--u))); stroke-linecap: round; }
 .lp-tick.whole { stroke-width: max(2px, calc(3 * var(--u))); }
 .lp-hit { fill: transparent; cursor: pointer; }
+/* Clicks go through the line, the marks and their numbers to the mark's hit area */
+.lp-line, .lp-tick, .lp-label, .lp-count, .lp-title { pointer-events: none; }
 .lp-hit:hover + .lp-tick { stroke: var(--accent); }
 .lp-f text { fill: currentColor; }
 .lp-label { color: var(--text); font-weight: 500; }
