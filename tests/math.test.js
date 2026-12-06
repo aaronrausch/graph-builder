@@ -3,18 +3,10 @@ import assert from 'node:assert/strict';
 import {
   formatPoint, formatNumber, samePoint, parseNumber, walkTimeline, gridAxes, axisValues, randomPoint, randomPointOn,
   patternTerms, pairsFrom, relationship, randomRules, sameAxes, fitAxis, findPoints, checkPoint, workText, onALine,
-  missingProblem, randomFindRule, quadrantOf, snap, ordinal,
+  missingProblem, randomFindRule, quadrantOf, snap, ordinal, seeded,
 } from '../js/math.js';
+// seeded: a repeatable random number generator, so a failing test fails every time
 import { WALK, GRID_NAMES, SPEEDS, RANDOM_TERM_MAX } from '../js/config.js';
-
-// A repeatable random number generator, so a failing test fails every time
-function seeded(seed = 1) {
-  let s = seed >>> 0;
-  return () => {
-    s = (s * 1664525 + 1013904223) >>> 0;
-    return s / 2 ** 32;
-  };
-}
 
 test('points read "(3, 5)", and order matters', () => {
   assert.equal(formatPoint(3, 5), '(3, 5)');

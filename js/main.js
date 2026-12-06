@@ -6,6 +6,7 @@ import {
   SPEEDS, GRID_NAMES, FOUR_QUADRANT_MODES,
 } from './config.js';
 import { h, segmented, initSegmented, isTyping, fitWidth, FIT_LINES } from './ui.js';
+import { seeded } from './math.js';
 import { createStage } from './stage.js';
 import { STORIES, storiesFor } from './stories.js';
 import { onPlay, togglePause, setInstant, reducedMotion, isPlaying } from './anim.js';
@@ -18,6 +19,8 @@ import { createMissingMode } from './modes/missing.js';
 import { createLinePlotMode } from './modes/lineplot.js';
 
 const params = new URLSearchParams(location.search);
+// `?seed=7` makes every random choice (points, rules, data) repeat exactly, for checks.
+if (params.has('seed')) Math.random = seeded(Number(params.get('seed')) || 1);
 // `?worst` fills every mode with its largest numbers, to check the layout holds.
 const WORST = params.has('worst');
 // `?fast` makes every animation instant, for checks.

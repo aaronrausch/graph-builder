@@ -81,7 +81,10 @@ export function createLinePlotMode(ctx) {
     if (step) setMarks(Math.max(2, Math.min(8, step)));
   }
   if (ctx.worst) {
-    setData(randomDataSet('mixed', { count: LINEPLOT.count[1] }).values);
+    // The largest random data set: 12 values from 1/8 to 2, five of them mixed
+    // numbers, eight stacks, and a share-out of 10 moves. Fixed, so every check
+    // sees the same picture.
+    setData([[3, 8], [2, 1], [1, 1], [1, 1], [1, 8], [3, 2], [1, 2], [13, 8], [1, 2], [13, 8], [3, 2], [7, 4]]);
     marks = 8;
   } else {
     setData(SAMPLE);

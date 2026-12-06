@@ -4,14 +4,8 @@ import {
   simplify, toSteps, fromSteps, mixedNumber, formatFraction, stacks, total, fairShare, shareMoves, randomDataSet,
   sum, same, spread, lineRange, stepFor,
 } from '../js/fractions.js';
-
-function seeded(seed = 1) {
-  let s = seed >>> 0;
-  return () => {
-    s = (s * 1664525 + 1013904223) >>> 0;
-    return s / 2 ** 32;
-  };
-}
+// A repeatable random number generator, so a failing test fails every time
+import { seeded } from '../js/math.js';
 
 const BEAKERS = [[1, 4], [1, 2], [1, 2], [1, 2], [3, 4], [3, 4], [3, 4], [1, 1]];
 

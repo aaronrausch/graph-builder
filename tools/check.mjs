@@ -10,9 +10,15 @@
 //      sites, things outside the window or their column, things overlapping,
 //      and text under 14 px (at 1920 × 1080)
 //   4. runs each mode's main action and checks the answer in the card
-//   5. times the longest walk, fill, reveal and share-out at Normal speed
-// Screenshots go to checks/ (not committed). It ends with "Ready to push",
-// or a list of what failed.
+//   5. uses each mode with real mouse clicks and key presses, the way a
+//      teacher would: clicking the grid, the buttons and the line plot's
+//      marks, Tab and typing in number boxes, Story and Settings, and changing
+//      things in the middle of a fill or a share-out
+//   6. times the longest walk, fill, reveal and share-out at Normal speed,
+//      and the frame rate with 30 points on the grid
+// Every page opens with ?seed=1, so random points, rules and data come out
+// the same on every run. Screenshots go to checks/ (not committed). It ends
+// with "Ready to push", or a list of what failed.
 
 import { spawn, spawnSync } from 'node:child_process';
 import { createServer } from 'node:http';
@@ -277,6 +283,7 @@ const MODES = {
 const STORY_MODES = ['plot', 'patterns', 'solve', 'missing', 'lineplot'];
 
 async function load(page, url, { width, height }) {
+  if (!/[?&]seed=/.test(url)) url += `${url.includes('?') ? '&' : '?'}seed=1`;
   await page.send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false });
   let off;
   const loaded = new Promise((r) => {
@@ -384,7 +391,246 @@ async function modesAndLayout(page, say) {
   return outside;
 }
 
-// ---------- 5. Timings at Normal speed ----------
+// ---------- 5. Real mouse clicks and key presses ----------
+
+// Clicks and keys go through Chrome's own input, as a teacher's would: they
+// land on whatever is on top at that spot, and Tab moves the focus.
+function input(page) {
+  const KEYS = { ' ': ['Space', 32], Enter: ['Enter', 13], Tab: ['Tab', 9], Escape: ['Escape', 27], ArrowUp: ['ArrowUp', 38], ArrowDown: ['ArrowDown', 40], ArrowLeft: ['ArrowLeft', 37], ArrowRight: ['ArrowRight', 39], Backspace: ['Backspace', 8] };
+  const clickXY = async ({ x, y }) => {
+    for (const type of ['mouseMoved', 'mousePressed', 'mouseReleased']) await page.send('Input.dispatchMouseEvent', { type, x, y, button: 'left', clickCount: 1 });
+    await sleep(120);
+  };
+  const center = (expression, what) => page.eval(`(() => { const e = ${expression}; if (!e) return null; const r = e.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; })()`).then((p) => {
+    if (!p) throw new Error(`can't find ${what}`);
+    return p;
+  });
+  return {
+    // A crossing on the grid
+    grid: async (x, y) => clickXY(await page.eval(`window.stage.toClient([${x}, ${y}], { final: true })`)),
+    // A button (or a segmented choice) by its words
+    button: async (text, scope = '.mode-pane.is-active') => clickXY(await center(`[...document.querySelectorAll(${JSON.stringify(`${scope} button, ${scope} [role=radio]`)})].find((b) => b.textContent.trim() === ${JSON.stringify(text)} && b.offsetParent)`, `the ${text} button`)),
+    // Any element, by selector
+    click: async (selector, i = 0) => clickXY(await center(`document.querySelectorAll(${JSON.stringify(selector)})[${i}]`, selector)),
+    async press(k, { shift = false } = {}) {
+      const [code, keyCode] = KEYS[k] ?? [/\d/.test(k) ? `Digit${k}` : `Key${k.toUpperCase()}`, k.toUpperCase().charCodeAt(0)];
+      const text = k.length === 1 ? k : k === 'Enter' ? '\r' : undefined;
+      await page.send('Input.dispatchKeyEvent', { type: text ? 'keyDown' : 'rawKeyDown', key: k, code, windowsVirtualKeyCode: keyCode, text, modifiers: shift ? 8 : 0 });
+      await page.send('Input.dispatchKeyEvent', { type: 'keyUp', key: k, code, windowsVirtualKeyCode: keyCode, modifiers: shift ? 8 : 0 });
+      await sleep(70);
+    },
+    async type(text) {
+      for (const ch of text) await this.press(ch);
+    },
+  };
+}
+
+async function interactions(page, say) {
+  const { outside, takeErrors } = watch(page);
+  const io = input(page);
+  const count = (selector) => page.eval(`document.querySelectorAll(${JSON.stringify(selector)}).length`);
+  const card = () => page.eval(cardText);
+  const plotPoints = '.layer[data-layer="plot"] g.pt';
+  // One line per flow: what it does, and which steps went wrong
+  const flow = async (name, url, steps, size = { width: 1920, height: 1080 }) => {
+    const wrong = [];
+    const expect = (ok, what) => { if (!ok) wrong.push(what); };
+    try {
+      await load(page, url, size);
+      await steps(expect);
+    } catch (error) {
+      wrong.push(`stopped: ${error.message.split('\n')[0]}`);
+    }
+    for (const e of takeErrors()) wrong.push(`error: ${e}`);
+    say(wrong.length === 0, `${name}${wrong.length ? `:\n          ${wrong.slice(0, 6).join('\n          ')}` : ''}`);
+  };
+
+  await flow('Plot by mouse: click a crossing, Swap, Undo, Clear, Random point', `${base}?mode=plot&fast&debug`, async (expect) => {
+    await io.grid(6, 2);
+    expect(await card() === '(6, 2)', `clicking (6, 2) gave ${await card()}`);
+    await io.button('Swap');
+    expect(await card() === '(2, 6)', `Swap gave ${await card()}`);
+    expect(await count(plotPoints) === 2, 'Swap should leave two points');
+    await io.click('.mode-pane.is-active button[title^="Undo"]');
+    expect(await count(plotPoints) === 1, 'Undo should leave one point');
+    await io.button('Clear');
+    await sleep(500);
+    expect(await count(plotPoints) === 0, 'Clear should leave no points');
+    await io.button('Random point');
+    expect(await count(plotPoints) === 1, 'Random point should plot one');
+  });
+
+  await flow('Plot by keyboard: arrows and Space; Tab to a number box, type 7, Enter, Escape, Space; typing never fires a shortcut', `${base}?mode=plot&fast&debug`, async (expect) => {
+    for (const k of ['ArrowRight', 'ArrowRight', 'ArrowUp', ' ']) await io.press(k);
+    expect(await card() === '(5, 6)', `arrows and Space gave ${await card()}, not (5, 6)`);
+    let inBox = false;
+    for (let i = 0; i < 30 && !inBox; i++) {
+      await io.press('Tab');
+      inBox = await page.eval(`document.activeElement?.matches('.mode-pane.is-active input.num') ?? false`);
+    }
+    expect(inBox, 'Tab never reached a number box');
+    if (!inBox) return;
+    const points = await count(plotPoints);
+    await page.eval('document.activeElement.select()');
+    await io.type('rsdhj1');
+    const state = await page.eval(`({ mode: document.querySelector('.mode-pane.is-active').dataset.mode, theme: document.documentElement.dataset.theme ?? 'dark', story: !!document.querySelector('.axis-title.x')?.textContent })`);
+    expect(state.mode === 'plot' && state.theme !== 'light' && !state.story && await count(plotPoints) === points, `typing r s d h j 1 in a number box set off a shortcut (${JSON.stringify(state)})`);
+    await page.eval('document.activeElement.select()');
+    await io.type('7');
+    await io.press('Enter');
+    expect(await page.eval('document.activeElement.dataset.value') === '7', 'typing 7 and Enter did not set the box to 7');
+    // Escape leaves the box, then Space plots
+    await io.press('Escape');
+    expect(!(await page.eval(`document.activeElement?.matches('input') ?? false`)), 'Escape should leave the number box');
+    await io.press(' ');
+    expect(await card() === '(7, 6)', `Space after typing 7 gave ${await card()}, not (7, 6)`);
+  });
+
+  await flow('Patterns by mouse: Next, Fill, Reveal, Line, Hide, Start over', `${base}?mode=patterns&fast&debug`, async (expect) => {
+    await io.button('Next');
+    await io.button('Next');
+    expect(await count('.layer[data-layer="patterns"] g.pt') === 2, 'Next twice should drop two points');
+    await io.button('Fill');
+    await io.button('Reveal');
+    expect(await card() === '× 2', `Reveal gave ${await card()}`);
+    await io.button('Line');
+    await io.button('Rule B');
+    await io.button('Start over');
+    await sleep(400);
+    expect(await count('.layer[data-layer="patterns"] g.pt') === 0, 'Start over should clear the grid');
+  });
+
+  await flow('Solve by mouse: Place it, click a guess, Reveal keeps the wrong guess, the timer', `${base}?mode=solve&fast&debug`, async (expect) => {
+    await io.button('Place it');
+    await io.grid(7, 4);
+    expect(await count('.layer[data-layer="solve"] .ring:not(.is-off)') >= 1, 'clicking the grid should ring the guess');
+    await io.button('Reveal');
+    expect(await card() === '(4, 7)', `Reveal gave ${await card()}`);
+    expect(await count('.layer[data-layer="solve"] .pt.is-wrong') === 1, 'the wrong guess should stay as a ring');
+    await io.button('Next point');
+    await io.button('Everything');
+    await io.button('Start');
+    expect(await page.eval(`[...document.querySelectorAll('.mode-pane.is-active button')].some((b) => b.textContent.trim() === 'Stop')`), 'Start should turn into Stop');
+    await io.button('Stop');
+  });
+
+  await flow('Find by mouse: a right crossing, a wrong one, Show the rest, Line, New rule', `${base}?mode=find&fast&debug`, async (expect) => {
+    await io.grid(0, 7);
+    expect(await page.eval(progressText) === '1 of 8 found', `a right point gave "${await page.eval(progressText)}"`);
+    await io.grid(2, 6);
+    const callout = await page.eval(`document.querySelector('.mode-pane.is-active .callout')?.textContent.trim() ?? ''`);
+    expect(/not 7/.test(callout), `a wrong point said "${callout}"`);
+    await io.button('Show the rest');
+    await io.button('Line');
+    await io.button('New rule');
+    await io.button('Start over');
+  });
+
+  await flow('Missing by mouse: a coordinate, then a term', `${base}?mode=missing&fast&debug`, async (expect) => {
+    await io.button('Reveal');
+    expect(await card() === '(3, 7)', `Reveal gave ${await card()}`);
+    await io.button('Next problem');
+    await io.button('Term');
+    await io.button('Reveal');
+    expect(/^\d+$/.test(await card()), `the term's Reveal gave ${await card()}`);
+    await io.button('Answer');
+    await io.button('New problem');
+  });
+
+  await flow('Line plot by mouse: Plot, Clear, click marks (the line holds still), click an X away, Reveal', `${base}?mode=lineplot&fast&debug`, async (expect) => {
+    await io.button('Plot');
+    expect(await count('.lp-xg') === 8, `Plot showed ${await count('.lp-xg')} X's, not 8`);
+    await io.button('Clear');
+    await sleep(400);
+    expect(await count('.lp-xg') === 0, 'Clear should leave no X’s');
+    const labels = () => page.eval(`[...document.querySelectorAll('.lp-label')].map((e) => e.textContent).join(' ')`);
+    const before = await labels();
+    await io.click('.lp-hit', 4);
+    await io.click('.lp-hit', 4);
+    await io.click('.lp-hit', 6);
+    expect(await count('.lp-xg') === 3, `three clicks on marks made ${await count('.lp-xg')} X's`);
+    expect(await labels() === before, 'the number line moved while X’s were added');
+    await io.click('.lp-hitx', 0);
+    await sleep(300);
+    expect(await count('.lp-xg') === 2, 'clicking an X should take it away');
+    await io.button('Reveal');
+    expect((await card()).length > 0 && await card() !== '?', `Reveal gave "${await card()}"`);
+  });
+
+  await flow('Story and Settings by mouse: Story on, pick a story, every mode, Story off, All four quadrants', `${base}?mode=plot&fast&debug`, async (expect) => {
+    const titleX = () => page.eval(`document.querySelector('.axis-title.x')?.textContent ?? ''`);
+    await io.click('button[title^="Story"]');
+    expect(await titleX() !== '', 'Story on should title the axes');
+    await io.click('button[aria-label="Pick a story"], button[title="Pick a story"]');
+    await sleep(250);
+    await io.click('.popover:not([hidden]) [role=menuitemradio]:nth-child(3), .popover:not([hidden]) button:nth-child(3)');
+    await sleep(300);
+    const picked = await titleX();
+    expect(picked === 'Weeks', `the third story's x-axis reads "${picked}", not "Weeks"`);
+    for (const mode of ['Patterns', 'Solve', 'Missing', 'Line plot', 'Find', 'Plot']) {
+      await io.button(mode, '.topbar');
+      await sleep(250);
+    }
+    await io.click('button[title^="Story"]');
+    await sleep(300);
+    expect(await titleX() === '', 'Story off should clear the axis titles');
+    await io.click('button[aria-label="Settings"], button[title^="Settings"]');
+    await sleep(300);
+    await io.button('All four', '#settings');
+    await io.press('Escape');
+    await sleep(500);
+    expect(await page.eval('window.stage.axes.x.min < 0'), 'All four should put 0 in the middle');
+  });
+
+  await flow('Changing a rule in the middle of a fill stops it cleanly', `${base}?mode=patterns&debug`, async (expect) => {
+    await io.button('Fill');
+    await sleep(1500);
+    await io.click('.mode-pane.is-active .stepper button[aria-label$=" up"]', 3);
+    await sleep(600);
+    const left = await page.eval(`({ playing: window.app.isPlaying(), parts: document.querySelectorAll('.layer:not(.is-off) .walk').length })`);
+    expect(!left.playing && left.parts === 0, `after the change: ${JSON.stringify(left)}`);
+  });
+
+  await flow('Random data in the middle of a share-out stops it cleanly', `${base}?mode=lineplot&debug`, async (expect) => {
+    await io.press(' ');
+    await page.eval(waitStill);
+    await io.press(' ');
+    await sleep(1500);
+    await io.button('Random data');
+    await sleep(600);
+    const left = await page.eval(`({ playing: window.app.isPlaying(), moving: document.querySelectorAll('.lp-xg.is-moving, .lp-gift').length })`);
+    expect(!left.playing && left.moving === 0, `after Random data: ${JSON.stringify(left)}`);
+  });
+
+  // Total's labels with 20 kinds of random data, at the largest and smallest sizes
+  for (const size of [{ width: 1920, height: 1080 }, { width: 1024, height: 768 }]) {
+    await flow(`Total's labels clear each other and the X's, 20 random data sets at ${size.width} × ${size.height}`, `${base}?mode=lineplot&fast&debug&ask=total`, async (expect) => {
+      await page.eval(`(() => { const s = [...document.querySelectorAll('.mode-pane.is-active select')].find((x) => [...x.options].some((o) => o.value === 'mixed')); s.value = 'mixed'; s.dispatchEvent(new Event('change', { bubbles: true })); })()`);
+      for (let i = 0; i < 20; i++) {
+        const r = await page.eval(`(async () => {
+          const k = (key) => document.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }));
+          k('r'); await new Promise((r) => setTimeout(r, 20)); k(' '); await new Promise((r) => setTimeout(r, 20)); k(' '); await new Promise((r) => setTimeout(r, 40));
+          const box = (e) => e.getBoundingClientRect();
+          const ov = (a, b) => Math.max(0, Math.min(a.right, b.right) - Math.max(a.left, b.left)) * Math.max(0, Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top));
+          const labels = [...document.querySelectorAll('.lp-times')].map(box);
+          const xs = [...document.querySelectorAll('.lp-x')].map(box);
+          const stage = box(document.querySelector('.stage'));
+          const why = [];
+          labels.forEach((a, i) => {
+            labels.slice(i + 1).forEach((b) => { if (ov(a, b) > 20) why.push('two labels overlap'); });
+            xs.forEach((x) => { if (ov(a, x) > 20) why.push('a label covers an X'); });
+            if (a.top < stage.top) why.push('a label is above the stage');
+          });
+          return [...new Set(why)].join(', ');
+        })()`, 8000);
+        expect(!r, `data set ${i + 1}: ${r}`);
+      }
+    }, size);
+  }
+  return outside;
+}
+
+// ---------- 6. Timings at Normal speed ----------
 
 async function timings(page, say) {
   const { outside, takeErrors } = watch(page);
@@ -410,26 +656,39 @@ async function timings(page, say) {
   const left = await page.eval(`({ chips: document.querySelectorAll('.wchip, .walker').length, points: document.querySelectorAll('.layer[data-layer="plot"] g.pt').length, playing: window.app.isPlaying() })`);
   say(left.chips === 0 && left.points === 1 && !left.playing, `a change mid-walk finishes it cleanly (${left.points} point, ${left.chips} walk parts left)`);
 
+  // 30 points and their labels: a walk, and the grid changing size, hold 60 fps
+  await load(page, `${base}?mode=plot&debug`, { width: 1920, height: 1080 });
+  await page.eval(`(async () => { for (let i = 0; i < 45; i++) { ${key('r')}; await new Promise((r) => setTimeout(r, 15)); } })()`);
+  const frames = (ms) => `new Promise((done) => { const gaps = []; let last = performance.now(); const t0 = last; const tick = (now) => { gaps.push(now - last); last = now; if (now - t0 < ${ms}) requestAnimationFrame(tick); else { gaps.sort((a, b) => a - b); done({ fps: 1000 / ((now - t0) / gaps.length), p95: gaps[Math.floor(gaps.length * 0.95)] }); } }; requestAnimationFrame(tick); })`;
+  const points = await page.eval(`document.querySelectorAll('.layer[data-layer="plot"] g.pt').length`);
+  const walk = await page.eval(frames(2000));
+  await page.eval(`(() => { const s = document.querySelector('.mode-pane.is-active select'); s.value = '20'; s.dispatchEvent(new Event('change', { bubbles: true })); })()`);
+  const rescale = await page.eval(frames(1000));
+  const smooth = (f) => f.fps >= 50 && f.p95 < 25;
+  say(points >= 30 && smooth(walk) && smooth(rescale), `${points} points on the grid: a walk at ${walk.fps.toFixed(0)} fps, the grid changing size at ${rescale.fps.toFixed(0)} fps (at least 50)`);
+
   const errs = takeErrors();
   say(errs.length === 0, `no errors during the timings${errs.length ? `: ${errs.slice(0, 3).join(' | ')}` : ''}`);
   return outside;
 }
 
-// The two run side by side, each in its own window; the timings print last
+// The three run side by side, each in its own window; the layout prints as
+// it goes, then the mouse and keyboard, then the timings
 try {
   mkdirSync(join(root, 'checks'), { recursive: true });
   const port = await devtoolsPort();
-  const [first, second] = await Promise.all([openPage(port), openPage(port)]);
-  const later = [];
-  const [outA, outB] = await Promise.all([
-    modesAndLayout(first, line),
-    timings(second, (ok, text) => later.push([ok, text])),
+  const pages = await Promise.all([openPage(port), openPage(port), openPage(port)]);
+  const hands = [];
+  const clock = [];
+  const outs = await Promise.all([
+    modesAndLayout(pages[0], line),
+    interactions(pages[1], (ok, text) => hands.push([ok, text])),
+    timings(pages[2], (ok, text) => clock.push([ok, text])),
   ]);
-  for (const [ok, text] of later) line(ok, text);
-  const outside = [...new Set([...outA, ...outB])];
+  for (const [ok, text] of [...hands, ...clock]) line(ok, text);
+  const outside = [...new Set(outs.flat())];
   line(outside.length === 0, `no requests to other sites${outside.length ? `: ${outside.slice(0, 5).join(', ')}` : ''}`);
-  first.close();
-  second.close();
+  for (const page of pages) page.close();
 } catch (error) {
   line(false, `the browser checks stopped: ${error.message}`);
 }

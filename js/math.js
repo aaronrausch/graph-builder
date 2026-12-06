@@ -173,6 +173,16 @@ export function walkTimeline(x, y, axes, speed = 1, { quick = null } = {}) {
 
 const pick = (list, rng) => list[Math.floor(rng() * list.length)];
 
+// A repeatable random number generator: the same seed gives the same numbers,
+// so a test or a check that uses one gives the same result every time
+export function seeded(seed = 1) {
+  let s = seed >>> 0;
+  return () => {
+    s = (s * 1664525 + 1013904223) >>> 0;
+    return s / 2 ** 32;
+  };
+}
+
 // Any point on these axes, counting by step: about 1 in 5 on an axis, because
 // points like (4, 0) are the ones students most often get wrong.
 export function randomPointOn(axes, { step, rng = Math.random, avoid = null, onAxis = ON_AXIS_SHARE } = {}) {
