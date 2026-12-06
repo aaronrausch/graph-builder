@@ -169,8 +169,11 @@ async function openPage(port) {
   const page = {
     send,
     on: (fn) => { listeners.add(fn); return () => listeners.delete(fn); },
-    async eval(expression) {
-      const r = await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true });
+    // Every step has a time limit, so a stuck page fails the check instead of hanging it
+    async eval(expression, limit = 30000) {
+      let timer;
+      const late = new Promise((_, reject) => { timer = setTimeout(() => reject(new Error(`timed out after ${limit / 1000} s: ${expression.slice(0, 80)}`)), limit); });
+      const r = await Promise.race([send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true }), late]).finally(() => clearTimeout(timer));
       if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description ?? r.exceptionDetails.text);
       return r.result.value;
     },
@@ -259,7 +262,8 @@ const key = (k) => `document.dispatchEvent(new KeyboardEvent('keydown', { key: $
 const click = (selector) => `document.querySelector(${JSON.stringify(selector)}).click()`;
 const cardText = `(() => { const v = document.querySelector('.mode-pane.is-active .card-value'); const f = v?.querySelector('.frac'); return f ? f.getAttribute('aria-label') : (v?.textContent ?? '').trim(); })()`;
 const progressText = `document.querySelector('.mode-pane.is-active .progress')?.textContent.trim()`;
-const waitStill = `new Promise((r) => { const t0 = performance.now(); const tick = () => { if (!window.app.isPlaying() && performance.now() - t0 > 120) r(performance.now() - t0); else requestAnimationFrame(tick); }; requestAnimationFrame(tick); })`;
+// How long until nothing is moving (at most 20 s)
+const waitStill = `new Promise((r) => { const t0 = performance.now(); const tick = () => { const t = performance.now() - t0; if ((!window.app.isPlaying() && t > 120) || t > 20000) r(t); else requestAnimationFrame(tick); }; requestAnimationFrame(tick); })`;
 
 // Each mode's main action, and the answer it should leave in the card
 const MODES = {
@@ -279,7 +283,7 @@ async function load(page, url, { width, height }) {
     off = page.on((msg) => msg.method === 'Page.loadEventFired' && r());
   });
   await page.send('Page.navigate', { url });
-  await loaded;
+  await Promise.race([loaded, sleep(15000).then(() => { throw new Error(`timed out loading ${url}`); })]);
   off();
   await page.eval(`new Promise((r) => { const t0 = performance.now(); const tick = () => (document.documentElement.classList.contains('ready') || performance.now() - t0 > 4000) ? r() : setTimeout(tick, 30); tick(); })`);
 }

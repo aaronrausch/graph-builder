@@ -703,15 +703,37 @@ export function createLinePlotMode(ctx) {
       kind: 'total',
       redraw(g, strip, spacing) {
         const tops = xPlaces(g, stateNow(), spacing);
+        const stackTops = groups.map((grp) => tops.get(shownItems().filter((it) => same(it.value, grp.value)).at(-1)?.id)).filter(Boolean);
+        // Left to right, each label sits centered over its stack, clear of
+        // every stack under it and of the labels already placed
+        const placed = [];
+        const rowH = 46 * g.u;
+        const half = 20 * g.u; // half an X
         fxG.replaceChildren(...groups.map((grp, i) => {
           const id = shownItems().filter((it) => same(it.value, grp.value)).at(-1)?.id;
           const top = tops.get(id);
           const label = S('g', { class: 'lp-times' });
           const f = fracSvg(grp.value, 28 * g.u);
-          const text = S('text', { x: 0, y: 0, 'text-anchor': 'end', style: `font-size:${28 * g.u}px` }, `${grp.count} ×`);
+          const words = `${grp.count} ×`;
+          const text = S('text', { x: 0, y: 0, 'text-anchor': 'end', style: `font-size:${28 * g.u}px` }, words);
           f.g.setAttribute('transform', `translate(${8 * g.u + f.w / 2},0)`);
           label.append(text, f.g);
-          label.setAttribute('transform', `translate(${top?.x ?? 0},${(top?.y ?? 0) - 34 * g.u})`);
+          const textW = words.length * 28 * g.u * 0.6;
+          const w = textW + 8 * g.u + f.w;
+          const cx = top?.x ?? 0;
+          const x0 = cx - w / 2;
+          const x1 = cx + w / 2;
+          const under = stackTops.filter((t) => t.x + half > x0 && t.x - half < x1);
+          let y = Math.min(top?.y ?? 0, ...under.map((t) => t.y)) - 34 * g.u;
+          // (a whole row apart counts as clear, whatever the rounding)
+          for (let tries = 0; tries <= placed.length; tries++) {
+            const other = placed.find((p) => p.x0 < x1 + 10 * g.u && x0 - 10 * g.u < p.x1 && Math.abs(p.y - y) < rowH - 0.5);
+            if (!other) break;
+            y = other.y - rowH;
+          }
+          placed.push({ x0, x1, y });
+          // The words end where the fraction starts: x0 + textW
+          label.setAttribute('transform', `translate(${x0 + textW},${y})`);
           label.style.opacity = reveal.shown > i ? '1' : '0';
           label.style.transition = 'opacity 250ms';
           return label;
