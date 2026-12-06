@@ -1021,8 +1021,8 @@ a.btn { display: inline-flex; align-items: center; text-decoration: none; }
 .places .place { opacity: 0.55; transition: opacity var(--t-small) var(--ease); }
 .places .place.is-on { opacity: 1; }
 
-.layer { transition: opacity var(--t-move) var(--ease); }
-.layer.is-off { opacity: 0; pointer-events: none; }
+.layer, .layer-part { transition: opacity var(--t-move) var(--ease); }
+.layer.is-off, .layer-part.is-off { opacity: 0; pointer-events: none; }
 .gridwrap { transition: opacity var(--t-move) var(--ease); }
 .gridwrap.is-off { opacity: 0; }
 

@@ -8,7 +8,7 @@ import {
 import { h, segmented, initSegmented, isTyping, fitWidth, FIT_LINES } from './ui.js';
 import { createStage } from './stage.js';
 import { STORIES, storiesFor } from './stories.js';
-import { onPlay, togglePause, setInstant, reducedMotion } from './anim.js';
+import { onPlay, togglePause, setInstant, reducedMotion, isPlaying } from './anim.js';
 import * as sound from './sound.js';
 import { createPlotMode } from './modes/plot.js';
 import { createPatternsMode } from './modes/patterns.js';
@@ -576,5 +576,5 @@ Promise.race([
   for (const name of MODES) modes[name].onFont?.();
   fitMath();
   root.classList.add('ready');
-  if (params.has('debug')) window.app = { modes, settings, setMode, stage };
+  if (params.has('debug')) window.app = { modes, settings, setMode, stage, isPlaying };
 }));

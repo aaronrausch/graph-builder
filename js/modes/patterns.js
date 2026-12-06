@@ -87,7 +87,8 @@ export function createPatternsMode(ctx) {
   const thA = h('div', { class: 'th x' }, h('span', { class: 'letter' }, 'A'), h('span', { class: 'rule' }));
   const thB = h('div', { class: 'th y' }, h('span', { class: 'letter' }, 'B'), h('span', { class: 'rule' }));
   const table = h('div', { class: 'ptable', role: 'table', 'aria-label': 'Patterns A and B' },
-    thA, h('div', { class: 'th' }), thB, h('div', { class: 'th' }, h('span', { class: 'letter' }, h('span', { class: 'n x' }, 'A'), ', ', h('span', { class: 'n y' }, 'B')), h('span', { class: 'rule' }, 'Pairs', h('br'), '\u00a0')));
+    thA, h('div', { class: 'th' }), thB, h('div', { class: 'th' }, h('span', { class: 'letter' }), h('span', { class: 'rule' }, 'Pairs', h('br'), '\u00a0')));
+  const thPairs = table.children[3];
   let rowEls = [];
   const answer = card({ label: 'Relationship' });
   out.append(question, table, answer);
@@ -128,6 +129,9 @@ export function createPatternsMode(ctx) {
     headB.textContent = nameB;
     thA.children[0].textContent = story?.x ? nameA : 'A';
     thB.children[0].textContent = story?.x ? nameB : 'B';
+    // A story's pairs are (x, y), colored like the axes: hours are x
+    const [px, py] = story?.x ? ['x', 'y'] : ['A', 'B'];
+    thPairs.children[0].replaceChildren(h('span', { class: 'n x' }, px), ', ', h('span', { class: 'n y' }, py));
     // "Start 0" over "add 3": two short lines fit the narrow columns
     thA.children[1].replaceChildren(`Start ${formatNumber(rules.a.start)}`, h('br'), `add ${formatNumber(rules.a.add)}`);
     thB.children[1].replaceChildren(`Start ${formatNumber(rules.b.start)}`, h('br'), 'add ', bHidden() ? h('span', { class: 'n q' }, '?') : formatNumber(rules.b.add));

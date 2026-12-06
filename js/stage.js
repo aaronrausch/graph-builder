@@ -52,7 +52,10 @@ export function createStage({ svgEl }) {
   const zero = S('text', { class: 'axis-num zero', 'text-anchor': 'end' }, '0');
   const titleX = S('text', { class: 'axis-title x', 'text-anchor': 'middle' });
   const titleY = S('text', { class: 'axis-title y', 'text-anchor': 'middle' });
-  const gridwrap = S('g', { class: 'gridwrap' }, gridLines, axisX, axisY, numbers, zero, titleX, titleY);
+  // Each layer's guides sit under the axes and their numbers, so a dashed
+  // guide never runs through a number
+  const guidesHost = S('g', { class: 'guides-host' });
+  const gridwrap = S('g', { class: 'gridwrap' }, gridLines, guidesHost, axisX, axisY, numbers, zero, titleX, titleY);
   const layersEl = S('g', { class: 'layers' });
   root.append(gridwrap, layersEl);
 
@@ -268,6 +271,8 @@ export function createStage({ svgEl }) {
       parts[part] = S('g', { class: part });
       el.append(parts[part]);
     }
+    parts.guides.setAttribute('class', 'guides layer-part is-off');
+    guidesHost.append(parts.guides);
     parts.lines.setAttribute('clip-path', 'url(#grid-clip)');
     layersEl.append(el);
 
@@ -453,6 +458,14 @@ export function createStage({ svgEl }) {
       const r = 15 * u;
       const obstacles = points.filter((p) => onGrid([p.x, p.y], axes)).map((p) => ({ x: X(p.x, tv) - r, y: Y(p.y, tv) - r, w: 2 * r, h: 2 * r }));
       for (const pl of places) obstacles.push({ x: X(pl.at[0], tv) - 20 * u, y: Y(pl.at[1], tv) - 62 * u, w: 40 * u, h: 44 * u });
+      // The axis arrows and their letters
+      {
+        const f = tv.frame;
+        const ax0 = axisXAt(tv);
+        const ay0 = axisYAt(tv);
+        obstacles.push({ x: ay0 - 22 * u, y: f.top - 80 * u, w: 44 * u, h: 80 * u });
+        obstacles.push({ x: f.left + f.size, y: ax0 - 24 * u, w: 70 * u, h: 48 * u });
+      }
       // Steps between points (all of them, even before they show): the over
       // and up lines and their numbers
       if (stepsData) {
@@ -492,12 +505,14 @@ export function createStage({ svgEl }) {
           for (const p of placed) score += overlap(rect, p) * 12;
           for (const o of obstacles) score += overlap(rect, o) * 8;
           score += crossLine(rect);
-          // Keep inside the stage, clear of the Pause button
-          const room = { x: 0, y: 0, w: W, h: H - PAUSE_ROOM * u };
-          score += (rect.w * rect.h - overlap(rect, room)) * 14;
+          // Keep inside the stage (with room for the newest label's ring),
+          // clear of the Pause button
+          const room = { x: 6 * u, y: 6 * u, w: W - 12 * u, h: H - PAUSE_ROOM * u - 6 * u };
+          score += (rect.w * rect.h - overlap(rect, room)) * 30;
           if (!four) {
-            // Outside the grid is where the axis numbers are
-            const grid = { x: left - 2 * u, y: top - 40 * u, w: size + 70 * u, h: size + 42 * u };
+            // Outside the grid is where the axis numbers are (left and
+            // below); above and to the right is free
+            const grid = { x: left - 2 * u, y: top - 64 * u, w: size + 70 * u, h: size + 66 * u };
             score += (rect.w * rect.h - overlap(rect, grid)) * 10;
           } else {
             if (rect.x < ay && rect.x + rect.w > ay) score += 900;
@@ -731,6 +746,7 @@ export function createStage({ svgEl }) {
     }
 
     const layer = {
+      guidesEl: parts.guides,
       name,
       el,
       parts,
@@ -808,7 +824,10 @@ export function createStage({ svgEl }) {
   function showLayer(name) {
     const next = layers.get(name) ?? null;
     activeLayer = next;
-    for (const layer of layers.values()) layer.el.classList.toggle('is-off', layer !== next);
+    for (const layer of layers.values()) {
+      layer.el.classList.toggle('is-off', layer !== next);
+      layer.guidesEl.classList.toggle('is-off', layer !== next);
+    }
     next?.draw();
   }
 
