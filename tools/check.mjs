@@ -359,18 +359,22 @@ async function modesAndLayout(page, say) {
     { size: { width: 1920, height: 1080 }, tag: 'story', query: '&story=1', modes: STORY_MODES },
     { size: { width: 1920, height: 1080 }, tag: 'four', query: '&quadrants=4', modes: ['plot', 'solve', 'find', 'missing'] },
     { size: { width: 1920, height: 1080 }, tag: 'light', query: '&theme=light' },
+    // Line plot's other two questions, at the largest and smallest sizes
+    { size: { width: 1920, height: 1080 }, tag: 'asks', minText: 14, runs: [['lineplot', '&ask=total', 'total'], ['lineplot', '&ask=spread', 'spread']] },
+    { size: { width: 1024, height: 768 }, tag: 'asks', runs: [['lineplot', '&ask=total', 'total-1024'], ['lineplot', '&ask=spread', 'spread-1024']] },
   ];
   for (const pass of passes) {
     const problems = [];
-    for (const mode of pass.modes ?? Object.keys(MODES)) {
-      await load(page, `${base}?mode=${mode}&worst&fast&debug${pass.query ?? ''}`, pass.size);
+    const runs = pass.runs ?? (pass.modes ?? Object.keys(MODES)).map((mode) => [mode, pass.query ?? '', pass.tag]);
+    for (const [mode, query, tag] of runs) {
+      await load(page, `${base}?mode=${mode}&worst&fast&debug${query}`, pass.size);
       await act(page, MODES[mode].act);
       const issues = await page.eval(LAYOUT.replace('__MIN_TEXT__', String(pass.minText ?? 0)));
       const errs = takeErrors();
-      await shot(page, `${mode}-${pass.tag}`);
-      for (const issue of [...errs.map((e) => `error: ${e}`), ...issues]) problems.push(`${mode}: ${issue}`);
+      await shot(page, `${mode}-${tag}`);
+      for (const issue of [...errs.map((e) => `error: ${e}`), ...issues]) problems.push(`${mode}${query}: ${issue}`);
     }
-    const label = `layout ${['story', 'four', 'light'].includes(pass.tag) ? `${pass.tag} at 1920 × 1080` : `${pass.size.width} × ${pass.size.height}`}`;
+    const label = `layout ${pass.tag === 'asks' ? `Line plot's Total and Most minus least at ${pass.size.width} × ${pass.size.height}` : ['story', 'four', 'light'].includes(pass.tag) ? `${pass.tag} at 1920 × 1080` : `${pass.size.width} × ${pass.size.height}`}`;
     say(problems.length === 0, `${label}${problems.length ? `:\n          ${problems.slice(0, 12).join('\n          ')}${problems.length > 12 ? `\n          … and ${problems.length - 12} more` : ''}` : ''}`);
   }
   return outside;

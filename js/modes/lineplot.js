@@ -232,7 +232,11 @@ export function createLinePlotMode(ctx) {
     const hi = Math.round(g.hi * marks);
     for (let k = lo; k <= hi; k++) ticks.push(k);
     const spacingPx = (g.right - g.left) / Math.max(1, hi - lo);
-    const label = (k) => k % marks === 0 || spacingPx >= 52 * u || (spacingPx >= 28 * u && k % (marks / 2) === 0);
+    // Number every mark if the widest number fits between them with room to
+    // spare; else every other mark, then every half, then the whole numbers
+    const widest = Math.max(...ticks.map((k) => fracSvg(fromSteps(k, marks), (k % marks === 0 ? 36 : 34) * u).w));
+    const every = [1, 2, 4, 8].find((e) => marks % e === 0 && (e === marks || spacingPx * e >= widest + 18 * u)) ?? marks;
+    const label = (k) => k % marks === 0 || k % every === 0;
     const els = [S('line', { class: 'lp-line', x1: g.left - 24 * u, x2: g.right + 24 * u, y1: g.lineY, y2: g.lineY })];
     for (const k of ticks) {
       const v = k / marks;
