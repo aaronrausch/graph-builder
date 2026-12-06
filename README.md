@@ -2,7 +2,7 @@
 
 Graph Builder is a projector tool for teaching the coordinate grid, number patterns and line plots in 5th grade. Points walk to their places, two patterns become pairs on a grid, and X's even out on a number line, while the math fills in beside them.
 
-**Use it now:** [aaronrausch.github.io/graph-builder](https://aaronrausch.github.io/graph-builder/) (this address works once the app is online; see **Put it online with GitHub Pages**)
+**Use it now:** [aaronrausch.github.io/graph-builder](https://aaronrausch.github.io/graph-builder/)
 
 ![Graph Builder: the patterns "start 0, add 3" and "start 0, add 6" in a table, their pairs on the grid with steps and a line through them, and the relationship "× 2" in the card](screenshot.jpg)
 
@@ -17,7 +17,7 @@ Graph Builder is a projector tool for teaching the coordinate grid, number patte
 
 **Story**, the switch beside the modes, gives the numbers a real-world meaning: a map of a town, earning money, a recipe, a growing plant or a trip for the grid, and beakers, ribbon, rain or bugs for the line plot.
 
-**Help:** the "?" button at the top right opens a plain help page with every keyboard shortcut.
+**Help:** the "?" button at the top right opens a plain help page with every keyboard shortcut. It's also at [aaronrausch.github.io/graph-builder/help.html](https://aaronrausch.github.io/graph-builder/help.html).
 
 ---
 
