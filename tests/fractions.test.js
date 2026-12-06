@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   simplify, toSteps, fromSteps, mixedNumber, formatFraction, stacks, total, fairShare, shareMoves, randomDataSet,
-  sum, same, spread, lineRange, stepFor,
+  sum, same, spread, lineRange, stepFor, parseData, formatData,
 } from '../js/fractions.js';
 // A repeatable random number generator, so a failing test fails every time
 import { seeded } from '../js/math.js';
@@ -75,4 +75,34 @@ test('most minus least, and the line', () => {
   assert.deepEqual(spread(BEAKERS), [3, 4]);
   assert.deepEqual(lineRange(BEAKERS), [[0, 1], [1, 1]]);
   assert.deepEqual(lineRange([[5, 8], [11, 8]]), [[1, 2], [3, 2]]);
+});
+
+test('typed-in data', () => {
+  const got = (text) => parseData(text).values;
+  const err = (text) => parseData(text).error;
+  // commas, spaces, new lines; mixed numbers three ways; decimals that are eighths
+  assert.deepEqual(got('1/2, 3/4,1'), [[1, 2], [3, 4], [1, 1]]);
+  assert.deepEqual(got('1/2 3/4 1 1/4'), [[1, 2], [3, 4], [5, 4]]);
+  assert.deepEqual(got('1 1/4\n1-1/4; 1¼'), [[5, 4], [5, 4], [5, 4]]);
+  assert.deepEqual(got('½ ¾ ⅜'), [[1, 2], [3, 4], [3, 8]]);
+  assert.deepEqual(got('0.5, .375, 2.25, 0'), [[1, 2], [3, 8], [9, 4], [0, 1]]);
+  assert.deepEqual(got('2/4, 4/8, 6 / 8'), [[1, 2], [1, 2], [3, 4]]);
+  assert.deepEqual(got('3 5/4'), [[3, 1], [5, 4]]); // not a mixed number: 5/4 is over 1
+  assert.deepEqual(got(' 1/2, , 1/2 ,'), [[1, 2], [1, 2]]);
+  // what it says when it can't
+  assert.equal(err(''), 'Type at least one value');
+  assert.equal(err('1/2, abc'), '“abc” isn’t a number');
+  assert.equal(err('1/3'), '“1/3”: use halves, quarters or eighths');
+  assert.equal(err('0.3'), '“0.3”: use halves, quarters or eighths');
+  assert.equal(err('1 1/3'), '“1 1/3”: use halves, quarters or eighths');
+  assert.equal(err('-1/2'), '“-1/2”: use 0 or more');
+  assert.equal(err('1/0'), '“1/0”: can’t divide by 0');
+  assert.equal(err('101'), '“101”: use numbers up to 100');
+  assert.equal(err('1/2, 6'), '1/2 to 6 is too wide: keep them within 5');
+  assert.equal(err(Array(31).fill('1').join(',')), 'That’s 31 values; use 30 or fewer');
+  assert.equal(got(Array(30).fill('1/8').join(',')).length, 30);
+  assert.deepEqual(got('95, 100'), [[95, 1], [100, 1]]);
+  // and back to text, ready to edit
+  assert.equal(formatData(got('1/2 1 3/8 2')), '1/2, 1 3/8, 2');
+  assert.deepEqual(got(formatData(BEAKERS)), BEAKERS);
 });

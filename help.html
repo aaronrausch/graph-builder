@@ -6,7 +6,7 @@
 <title>Help · Graph Builder</title>
 <meta name="description" content="How Graph Builder works, and its keyboard shortcuts.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230E1221'/%3E%3Cpath d='M7 25V6' stroke='%235CC8FF' stroke-width='2.4' stroke-linecap='round'/%3E%3Cpath d='M7 25h19' stroke='%23FF9A62' stroke-width='2.4' stroke-linecap='round'/%3E%3Cpath d='M18 25v-11M7 14h11' stroke='%23EEF1F8' stroke-opacity='.4' stroke-width='1.4' stroke-dasharray='2 2'/%3E%3Ccircle cx='18' cy='14' r='3.6' fill='%23F4F1FF'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="css/styles.css?v=20261206-0248">
+<link rel="stylesheet" href="css/styles.css?v=20261206-0300">
 <script>
   // The same light or dark as the app
   try {
@@ -34,6 +34,8 @@
   .mode { margin-bottom: 18px; }
   .xc { color: var(--x); } .yc { color: var(--y); }
   .math { font-weight: 600; white-space: nowrap; }
+  .nb { white-space: nowrap; }
+  .url { font-weight: 600; overflow-wrap: anywhere; }
   a { color: inherit; text-underline-offset: 3px; }
   .help kbd { min-width: 30px; height: 30px; padding: 0 8px; border-radius: 7px; font-size: 14px; }
   .help kbd.wide { min-width: 70px; }
@@ -68,6 +70,7 @@
   <p class="mode"><strong>Find.</strong> Pick a rule, like <span class="math"><span class="xc">x</span> + <span class="yc">y</span> = 7</span>. The class looks for every point that fits. Enter a student's point and press Check, or click the crossing they name. A right point drops onto the grid and goes on the shelf; a point already found pulses; a wrong one shows as a coral ring with the working, such as "2 + 6 = 8, not 7". When every point is found and they make a straight line, the line appears. Show the rest adds the missing points in outline. Hide set to How many keeps the total a secret ("3 of ? found").</p>
   <p class="mode"><strong>Missing.</strong> All but one number is given. Coordinate shows a point with one number as "?"; the guide from the known number shows where to read the other one off the grid. Term shows a pattern table with one term as "?". Reveal counts to the answer: the dot walks the missing way step by step, or the working skip counts down the column. Hide set to Answer runs the reveal but keeps the "?", so the class says it first; All folds away the working too.</p>
   <p class="mode"><strong>Line plot.</strong> X's stack over a number line marked in halves, quarters or eighths. Plot sends each value down from the strip above to its mark. Then Reveal answers the question you chose. Share it out evens the X's out, one pair at a time, until every X stands in one stack at the fair share; nothing is lost on the way. Total adds the stacks up. Most minus least spans a bracket from the smallest X to the biggest. Click a mark to add an X, and click an X to take it away. Random data deals 6 to 12 values whose fair share always lands on a mark.</p>
+  <p class="mode"><strong>Your class's own data.</strong> Type data, under Random data, opens a box. Type up to 30 values in halves, quarters or eighths, with commas or spaces between them: <span class="math">1/2, 3/4, 3/4, 1 1/4</span>. Mixed numbers can be written <span class="nb">1 1/4</span>, <span class="nb">1-1/4</span> or 1¼, and decimals like 0.375 work too. Press Enter or Use these, then Space to plot them. If something can't be used, the box says which value and why. Esc closes the box and keeps the data you had. A class's fair share may fall between two marks, such as <span class="nb">1 31/48</span>; the share-out still evens every X out to exactly that.</p>
 
   <h2>Stories</h2>
   <p>The Story switch beside the modes gives the numbers a real-world meaning. Each axis gets a title, such as Hours and Dollars, cards add the units ("3 hours, $24"), and questions use the story's words ("Where is the library?"). The small arrow beside the switch picks the story: Map, Earning, Recipe, Growing or Trip for the grid, and Beakers, Ribbon, Rain or Bugs for the line plot. Find has no story.</p>
@@ -106,7 +109,7 @@
       <tr><td><kbd class="wide">Esc</kbd></td><td>Close a menu or a sheet</td></tr>
     </tbody>
   </table>
-  <p style="margin-top: 14px; color: var(--muted)">Shortcuts do nothing while you're typing in a number box, so typing a number never sets one off.</p>
+  <p style="margin-top: 14px; color: var(--muted)">Shortcuts do nothing while you're typing in a box, so typing never sets one off. In a number box, press Enter to use the number, then Esc to leave the box, and Space plots again. In Line plot's Type data box, Enter uses the values and leaves the box for you.</p>
 
   <h2>A few tips</h2>
   <ul>
@@ -114,10 +117,11 @@
     <li>In Plot, ask the class to predict where Swap will land before you press it.</li>
     <li>In Patterns, hide Rule B, fill three rows, and ask what B adds each time.</li>
     <li>In Find, x × y = 12 makes no line. Ask the class why the other rules do.</li>
+    <li>To open Line plot with your class's data already in it, put the values in the address and bookmark it: <span class="url">…/graph-builder/?mode=lineplot&amp;data=1/2,3/4,3/4,1-1/4</span>. Write mixed numbers with a dash (<span class="nb">1-1/4</span>), and add <span class="math">&amp;ask=total</span> or <span class="math">&amp;ask=spread</span> to start on another question.</li>
   </ul>
 
   <h2>Your privacy</h2>
-  <p>There are no accounts and no tracking, and the app never sends anything anywhere. Your settings, like colors and speed, are saved in this browser and nowhere else. Clearing the browser's data forgets them.</p>
+  <p>There are no accounts and no tracking, and the app never sends anything anywhere. Your settings, like colors and speed, are saved in this browser and nowhere else. Clearing the browser's data forgets them. Data you type into Line plot isn't saved at all: reloading the page forgets it, so keep a link (see the tips) for data you'll use again.</p>
 
   <p class="foot"><a href="./">Back to Graph Builder</a></p>
 </main>

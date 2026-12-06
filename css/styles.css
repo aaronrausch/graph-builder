@@ -604,6 +604,28 @@ a.btn { display: inline-flex; align-items: center; text-decoration: none; }
 }
 .field.is-off { display: none; }
 
+/* Line plot's Type data: a box that opens under its button */
+.data-panel { display: none; flex-direction: column; gap: var(--gap); }
+.data-panel.is-open { display: flex; }
+.data-box {
+  width: 100%;
+  min-height: calc(3 * 1.4 * var(--fs-num) + 2 * 12 * var(--u));
+  padding: calc(12 * var(--u)) calc(14 * var(--u));
+  border: var(--hair) solid var(--line-strong);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: var(--fs-num);
+  line-height: 1.4;
+  font-variant-numeric: tabular-nums;
+  resize: none;
+}
+.data-box:focus { outline: none; border-color: var(--text); }
+.data-box::placeholder { color: var(--faint); }
+.data-note { font-size: var(--fs-small); color: var(--muted); min-height: 1.4em; line-height: 1.4; }
+.data-note.is-wrong { color: var(--bad); }
+
 .num-row {
   display: flex;
   align-items: center;

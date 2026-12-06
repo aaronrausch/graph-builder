@@ -252,6 +252,21 @@ const LAYOUT = String.raw`(() => {
       if (overlap(marks[i].getBoundingClientRect(), marks[j].getBoundingClientRect()) > 20) out.push('overlapping on the stage: ' + name(marks[i]) + ' and ' + name(marks[j]));
     }
   }
+  // Line plot's counts under the line stay clear of each other and the title
+  // (their boxes may graze the labels' boxes above them: the digits don't touch)
+  const counts = layer ? [...layer.querySelectorAll('.lp-count, .lp-title')].filter(shown) : [];
+  for (let i = 0; i < counts.length; i++) {
+    for (let j = i + 1; j < counts.length; j++) {
+      if (overlap(counts[i].getBoundingClientRect(), counts[j].getBoundingClientRect()) > 4) out.push('overlapping on the stage: ' + name(counts[i]) + ' and ' + name(counts[j]));
+    }
+  }
+  // Line plot's X's: no two overlap, however tight the marks or tall the stacks
+  const xs = layer ? [...layer.querySelectorAll('.lp-x')].filter(shown).map((e) => e.getBoundingClientRect()) : [];
+  let crowded = 0;
+  for (let i = 0; i < xs.length; i++) {
+    for (let j = i + 1; j < xs.length; j++) if (overlap(xs[i], xs[j]) > 0.1 * xs[i].width * xs[i].height) crowded += 1;
+  }
+  if (crowded) out.push(crowded + ' pairs of X’s overlap');
   // Text size
   if (minText) {
     const all = [...document.querySelectorAll('.app *, .timer *')].filter((el) => shown(el) && [...el.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim()));
@@ -281,6 +296,8 @@ const MODES = {
   lineplot: { act: [key(' '), key(' ')], answer: cardText, expect: '5/8' },
 };
 const STORY_MODES = ['plot', 'patterns', 'solve', 'missing', 'lineplot'];
+// The most a teacher can type in: 30 values in eighths, from 3/8 to 5 3/8
+const CLASS_DATA = '3/8,1/2,1/2,5/8,3/4,3/4,3/4,7/8,7/8,1,1,1,1,1-1/8,1-1/8,1-1/4,1-1/4,1-1/4,1-3/8,1-1/2,1-1/2,1-5/8,2,2-1/4,2-1/2,3,3-3/4,4,4-1/2,5-3/8';
 
 async function load(page, url, { width, height }) {
   if (!/[?&]seed=/.test(url)) url += `${url.includes('?') ? '&' : '?'}seed=1`;
@@ -373,6 +390,11 @@ async function modesAndLayout(page, say) {
     // Line plot's other two questions, at the largest and smallest sizes
     { size: { width: 1920, height: 1080 }, tag: 'asks', minText: 14, runs: [['lineplot', '&ask=total', 'total'], ['lineplot', '&ask=spread', 'spread']] },
     { size: { width: 1024, height: 768 }, tag: 'asks', runs: [['lineplot', '&ask=total', 'total-1024'], ['lineplot', '&ask=spread', 'spread-1024']] },
+    // A class's own data at the limit: 30 values in eighths, 5 apart
+    ...[[1920, 1080, 14], [1024, 768, 0]].map(([width, height, minText]) => ({
+      size: { width, height }, tag: 'class', minText,
+      runs: ['share', 'total', 'spread'].map((a) => ['lineplot', `&ask=${a}&data=${CLASS_DATA}`, `class-${a}-${width}`]),
+    })),
   ];
   for (const pass of passes) {
     const problems = [];
@@ -385,7 +407,7 @@ async function modesAndLayout(page, say) {
       await shot(page, `${mode}-${tag}`);
       for (const issue of [...errs.map((e) => `error: ${e}`), ...issues]) problems.push(`${mode}${query}: ${issue}`);
     }
-    const label = `layout ${pass.tag === 'asks' ? `Line plot's Total and Most minus least at ${pass.size.width} × ${pass.size.height}` : ['story', 'four', 'light'].includes(pass.tag) ? `${pass.tag} at 1920 × 1080` : `${pass.size.width} × ${pass.size.height}`}`;
+    const label = `layout ${pass.tag === 'class' ? `Line plot with 30 typed values in eighths, every question, at ${pass.size.width} × ${pass.size.height}` : pass.tag === 'asks' ? `Line plot's Total and Most minus least at ${pass.size.width} × ${pass.size.height}` : ['story', 'four', 'light'].includes(pass.tag) ? `${pass.tag} at 1920 × 1080` : `${pass.size.width} × ${pass.size.height}`}`;
     say(problems.length === 0, `${label}${problems.length ? `:\n          ${problems.slice(0, 12).join('\n          ')}${problems.length > 12 ? `\n          … and ${problems.length - 12} more` : ''}` : ''}`);
   }
   return outside;
@@ -557,6 +579,34 @@ async function interactions(page, say) {
     expect((await card()).length > 0 && await card() !== '?', `Reveal gave "${await card()}"`);
   });
 
+  await flow('Line plot Type data with real keys: a class’s data, Enter, Space plots it; a third is refused; Escape keeps the data', `${base}?mode=lineplot&fast&debug`, async (expect) => {
+    const chips = () => count('.lp-chip');
+    const shownXs = () => page.eval(`[...document.querySelectorAll('.lp-xg')].filter((e) => e.style.visibility !== 'hidden').length`);
+    const note = () => page.eval(`document.querySelector('.mode-pane.is-active .data-note')?.textContent ?? ''`);
+    await io.button('Type data');
+    const box = await page.eval(`({ focused: document.activeElement?.classList.contains('data-box'), value: document.activeElement?.value })`);
+    expect(box.focused && box.value.startsWith('1/4, 1/2'), `Type data should open the box with the data in it: ${JSON.stringify(box)}`);
+    await io.type('1/2, 3/4 1 1/4');
+    expect(await note() === '3 values', `the note says "${await note()}", not "3 values"`);
+    await io.press('Enter');
+    await sleep(300);
+    expect(await chips() === 3, `Enter made ${await chips()} chips, not 3`);
+    expect(await page.eval(`document.activeElement?.textContent === 'Type data'`), 'after Enter the focus should be back on Type data');
+    await io.press(' ');
+    await page.eval(waitStill);
+    expect(await shownXs() === 3, `Space plotted ${await shownXs()} X's, not 3`);
+    await io.button('Type data');
+    await io.type('1/3 rhz');
+    await io.press('Enter');
+    expect(/halves, quarters or eighths/.test(await note()), `"1/3" should be refused, but the note says "${await note()}"`);
+    expect(await shownXs() === 3, 'a refused list (or a shortcut letter typed in the box) changed the X’s');
+    await io.press('Escape');
+    await sleep(200);
+    const after = await page.eval(`({ open: Boolean(document.querySelector('.data-panel.is-open')), focus: document.activeElement?.textContent })`);
+    expect(!after.open && after.focus === 'Type data', `Escape should close the box and focus Type data: ${JSON.stringify(after)}`);
+    expect(await shownXs() === 3, 'Escape changed the X’s');
+  });
+
   await flow('Story and Settings by mouse: Story on, pick a story, every mode, Story off, All four quadrants', `${base}?mode=plot&fast&debug`, async (expect) => {
     const titleX = () => page.eval(`document.querySelector('.axis-title.x')?.textContent ?? ''`);
     await io.click('button[title^="Story"]');
@@ -645,6 +695,7 @@ async function timings(page, say) {
   await timed(`${base}?mode=plot&worst&debug`, [key(' ')], [4.4], ['longest walk, to (100, 100)']);
   await timed(`${base}?mode=patterns&worst&debug`, [click('[title="Fill the table"]'), key(' ')], [8.5, 8.5], ['Fill of 10 rows', 'Reveal of 10 rows']);
   await timed(`${base}?mode=lineplot&worst&debug`, [key(' '), key(' ')], [6.5, 8.5], ['plotting 12 values', 'share-out of 12 values']);
+  await timed(`${base}?mode=lineplot&debug&data=${CLASS_DATA}`, [key(' '), key(' ')], [6.5, 8.5], ['plotting 30 typed values', 'share-out of 30 typed values']);
   await timed(`${base}?mode=missing&worst&debug`, [key(' ')], [6], ['Missing term reveal']);
 
   // A change in the middle of a walk stops it cleanly

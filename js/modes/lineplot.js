@@ -6,6 +6,7 @@ import { LINEPLOT, MARKS, STEP_WORDS } from '../config.js';
 import { h, svg as S, button, group, field, select, segmented, card, fraction, prompt, workRow, ICONS, plural } from '../ui.js';
 import {
   simplify, valueOf, compare, key, toSteps, fromSteps, mixedNumber, stepFor, stacks, total, sum, fairShare, shareMoves, spread, lineRange, randomDataSet, same,
+  parseData, formatData,
 } from '../fractions.js';
 import { gridAxes, MINUS } from '../math.js';
 import { play, span, settle, lerp, passed } from '../anim.js';
@@ -90,6 +91,12 @@ export function createLinePlotMode(ctx) {
     setData(SAMPLE);
     marks = 8;
   }
+  // `?data=1/2,3/4,1-1/4` starts with a class's own data
+  const linked = params.has('data') ? parseData(params.get('data')) : {};
+  if (linked.values) {
+    setData(linked.values);
+    marks = Math.min(8, stepFor(linked.values));
+  }
   if (params.get('ask') in ASKS) ask = params.get('ask');
 
   // ---------- Left column ----------
@@ -104,10 +111,25 @@ export function createLinePlotMode(ctx) {
   const undoBtn = button('Undo the newest X', () => undo(), { icon: ICONS.undo, title: 'Undo the newest X (Z)' });
   const hideSeg = segmented([['none', 'Nothing'], ['answer', 'Answer']], hide, (v) => setHide(v), { label: 'Hide', title: 'Hide (H)' });
 
+  // Type data: the class's own values, in a box that opens under the button
+  const typeBtn = button('Type data', () => openTyping(!typing), { title: 'Type in your class’s own data', pressed: false });
+  const dataBox = h('textarea', {
+    class: 'data-box', rows: 3, spellcheck: 'false', autocomplete: 'off', 'aria-label': 'Data values',
+    placeholder: '1/2, 3/4, 3/4, 1 1/4',
+  });
+  const dataNote = h('div', { class: 'data-note', role: 'status', 'aria-live': 'polite' });
+  const typePanel = h('div', { class: 'data-panel' },
+    dataBox,
+    dataNote,
+    h('div', { class: 'row' }, button('Use these', () => useTyped()), button('Cancel', () => openTyping(false, { focus: true }))),
+  );
+
   controls.append(
     field('Ask', askMenu),
     group(
       h('div', { class: 'row' }, button('Random data', () => randomData(), { title: 'Random data (R)' }), diffMenu),
+      typeBtn,
+      typePanel,
       primary,
       h('div', { class: 'row' }, undoBtn, button('Clear', () => clearAll())),
     ),
@@ -164,7 +186,9 @@ export function createLinePlotMode(ctx) {
     const lineY = H - stage.pauseRoom - (story?.line ? 150 : 112) * u;
     const X = (v) => left + ((v - lo) / (hi - lo)) * (right - left);
     const stripTop = 34 * u;
-    return { u, W, H, lo, hi, left, right, lineY, X, stripTop, story };
+    const markPx = (right - left) / Math.max(1, (hi - lo) * marks);
+    // xs, the X's size (1 = full), is set by spacingFor
+    return { u, W, H, lo, hi, left, right, lineY, X, stripTop, story, markPx, xs: 1 };
   }
 
   // The chips in the strip: as many to a row as fit, centered
@@ -210,15 +234,20 @@ export function createLinePlotMode(ctx) {
       const k = key(s.value);
       const slot = height.get(k) ?? 0;
       height.set(k, slot + 1);
-      out.set(id, { x: g.X(valueOf(s.value)), y: g.lineY - 32 * g.u - slot * spacing, slot });
+      out.set(id, { x: g.X(valueOf(s.value)), y: g.lineY - (16 + 16 * g.xs) * g.u - slot * spacing, slot, s: g.xs });
     }
     return out;
   }
   const stateNow = () => new Map(shownItems().map((it) => [it.id, { value: after?.get(it.id) ?? it.value, seq: it.seq }]));
 
+  // How far apart X's stack. A full-size X needs 36u between marks and 40u
+  // between rows; with less (a class's data in eighths, a tall stack), every
+  // X shrinks alike, down to 0.4, and g.xs says how much.
   function spacingFor(g, strip, tallest) {
     const room = g.lineY - 32 * g.u - (strip.bottom + 40 * g.u);
-    return Math.max(10 * g.u, Math.min(44 * g.u, room / Math.max(1, tallest - 1 + 0.6)));
+    const fit = Math.max(10 * g.u, Math.min(44 * g.u, room / Math.max(1, tallest - 1 + 0.6)));
+    g.xs = Math.max(0.4, Math.min(1, g.markPx / (36 * g.u), fit / (40 * g.u)));
+    return Math.min(fit, 44 * g.u * g.xs);
   }
   function tallestStack() {
     const all = stacks(values());
@@ -320,7 +349,7 @@ export function createLinePlotMode(ctx) {
     for (const [id, p] of places) {
       const el = xEls.get(id);
       if (!el) continue;
-      const s = scale?.get(id) ?? 1;
+      const s = (scale?.get(id) ?? 1) * (p.s ?? 1);
       el.setAttribute('transform', `translate(${p.x},${p.y})${s !== 1 ? ` scale(${s})` : ''}`);
     }
   }
@@ -331,8 +360,9 @@ export function createLinePlotMode(ctx) {
       countsG.replaceChildren();
       return;
     }
+    const size = 24 * g.u * Math.max(0.6, g.xs);
     countsG.replaceChildren(...stacks(shownItems().map((it) => after?.get(it.id) ?? it.value)).map((s) => S('text', {
-      class: 'lp-count', x: g.X(valueOf(s.value)), y: g.lineY + 98 * g.u,
+      class: 'lp-count', x: g.X(valueOf(s.value)), y: g.lineY + 98 * g.u, style: `font-size:${size}px`,
     }, String(s.count))));
   }
 
@@ -422,6 +452,58 @@ export function createLinePlotMode(ctx) {
     draw();
   }
 
+  // ---------- Type data ----------
+
+  let typing = false;
+  let tried = false; // after a try to use them, say what's wrong as they type
+  function openTyping(on, { focus = false } = {}) {
+    typing = on;
+    tried = false;
+    typePanel.classList.toggle('is-open', on);
+    typeBtn.setAttribute('aria-pressed', String(on));
+    if (on) {
+      dataBox.value = items.length ? formatData(values()) : '';
+      showNote();
+      dataBox.focus();
+      dataBox.select();
+    } else if (focus) typeBtn.focus();
+  }
+
+  function showNote() {
+    const got = parseData(dataBox.value);
+    const wrong = Boolean(got.error) && tried;
+    dataNote.classList.toggle('is-wrong', wrong);
+    if (got.values) dataNote.textContent = `${got.values.length} ${plural(got.values.length, 'value', 'values')}`;
+    else if (wrong) dataNote.textContent = got.error;
+    else dataNote.textContent = 'Halves, quarters or eighths, with commas or spaces between';
+    return got;
+  }
+
+  function useTyped() {
+    tried = true;
+    const got = showNote();
+    if (got.error) {
+      dataBox.focus();
+      return;
+    }
+    stop();
+    setData(got.values, { step: stepFor(got.values) });
+    changed();
+    openTyping(false, { focus: true });
+  }
+
+  dataBox.addEventListener('input', () => showNote());
+  dataBox.addEventListener('keydown', (event) => {
+    if (event.key === 'Enter' && !event.shiftKey) {
+      event.preventDefault();
+      useTyped();
+    } else if (event.key === 'Escape') {
+      event.preventDefault();
+      event.stopPropagation();
+      openTyping(false, { focus: true });
+    }
+  });
+
   function setMarks(m, { fromMenu = false } = {}) {
     marks = m;
     if (marksMenu && marksMenu.value !== String(m)) marksMenu.value = String(m);
@@ -430,6 +512,7 @@ export function createLinePlotMode(ctx) {
 
   function randomData() {
     stop();
+    if (typing) openTyping(false);
     const data = randomDataSet(difficulty);
     setData(data.values, { step: data.step });
     changed();
@@ -460,6 +543,7 @@ export function createLinePlotMode(ctx) {
 
   function clearAll() {
     stop();
+    if (typing) openTyping(false);
     hold();
     items = [];
     changed();
@@ -639,8 +723,8 @@ export function createLinePlotMode(ctx) {
         places = new Map();
         for (const [id, pa] of a) {
           const pb = b.get(id);
-          const lift = movers.has(id) ? Math.sin(Math.PI * e) * 46 * g.u : 0;
-          places.set(id, { x: lerp(pa.x, pb.x, e), y: lerp(pa.y, pb.y, e) - lift });
+          const lift = movers.has(id) ? Math.sin(Math.PI * e) * 46 * g.u * Math.max(0.5, g.xs) : 0;
+          places.set(id, { x: lerp(pa.x, pb.x, e), y: lerp(pa.y, pb.y, e) - lift, s: pa.s });
         }
         for (const el of xEls.values()) el.classList.remove('is-moving');
         if (local < 1) for (const id of movers) xEls.get(id)?.classList.add('is-moving');
@@ -710,24 +794,26 @@ export function createLinePlotMode(ctx) {
         // Left to right, each label sits centered over its stack, clear of
         // every stack under it and of the labels already placed
         const placed = [];
-        const rowH = 46 * g.u;
-        const half = 20 * g.u; // half an X
+        const ls = Math.max(0.76, g.xs); // the labels shrink a little with the X's (their small digits stay 14px)
+        const rowH = 46 * g.u * ls;
+        const half = 20 * g.u * g.xs; // half an X
         fxG.replaceChildren(...groups.map((grp, i) => {
           const id = shownItems().filter((it) => same(it.value, grp.value)).at(-1)?.id;
           const top = tops.get(id);
           const label = S('g', { class: 'lp-times' });
-          const f = fracSvg(grp.value, 28 * g.u);
+          const size = 28 * g.u * ls;
+          const f = fracSvg(grp.value, size);
           const words = `${grp.count} ×`;
-          const text = S('text', { x: 0, y: 0, 'text-anchor': 'end', style: `font-size:${28 * g.u}px` }, words);
-          f.g.setAttribute('transform', `translate(${8 * g.u + f.w / 2},0)`);
+          const text = S('text', { x: 0, y: 0, 'text-anchor': 'end', style: `font-size:${size}px` }, words);
+          f.g.setAttribute('transform', `translate(${8 * g.u * ls + f.w / 2},0)`);
           label.append(text, f.g);
-          const textW = words.length * 28 * g.u * 0.6;
-          const w = textW + 8 * g.u + f.w;
+          const textW = words.length * size * 0.6;
+          const w = textW + 8 * g.u * ls + f.w;
           const cx = top?.x ?? 0;
           const x0 = cx - w / 2;
           const x1 = cx + w / 2;
           const under = stackTops.filter((t) => t.x + half > x0 && t.x - half < x1);
-          let y = Math.min(top?.y ?? 0, ...under.map((t) => t.y)) - 34 * g.u;
+          let y = Math.min(top?.y ?? 0, ...under.map((t) => t.y)) - (14 + 20 * g.xs) * g.u;
           // (a whole row apart counts as clear, whatever the rounding)
           for (let tries = 0; tries <= placed.length; tries++) {
             const other = placed.find((p) => p.x0 < x1 + 10 * g.u && x0 - 10 * g.u < p.x1 && Math.abs(p.y - y) < rowH - 0.5);
@@ -783,7 +869,7 @@ export function createLinePlotMode(ctx) {
       p: 0,
       redraw(g, strip, spacing) {
         const tops = xPlaces(g, stateNow(), spacing);
-        const topY = Math.min(...[...tops.values()].map((p) => p.y)) - 40 * g.u;
+        const topY = Math.min(...[...tops.values()].map((p) => p.y)) - (12 + 28 * g.xs) * g.u;
         const x0 = g.X(valueOf(least));
         const x1 = lerp(x0, g.X(valueOf(most)), reveal.p);
         bracket.setAttribute('d', `M${x0},${topY + 14 * g.u}V${topY}H${x1}V${topY + 14 * g.u}`);

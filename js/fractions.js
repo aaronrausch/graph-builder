@@ -135,6 +135,67 @@ export function lineRange(values) {
   return [simplify([lo * 2, 2]), simplify([hi * 2, 2])];
 }
 
+// Data a teacher types in: "1/2, 3/4, 3/4, 1 1/4". Commas, semicolons or new
+// lines separate the values; without them, spaces do, and a whole number
+// followed by a fraction under 1 is one mixed number ("1 1/4"). Also takes
+// "1-1/4", "1½" and decimals that are halves, quarters or eighths (0.375).
+// Returns { values } or { error }, the error short enough for under the box.
+const VULGAR = { '½': '1/2', '¼': '1/4', '¾': '3/4', '⅛': '1/8', '⅜': '3/8', '⅝': '5/8', '⅞': '7/8' };
+const MARK_DENS = [1, 2, 4, 8];
+
+function parseValue(token) {
+  const quoted = `“${token}”`;
+  if (/^[−-]/.test(token) && token.length > 1) return { error: `${quoted}: use 0 or more` };
+  let m;
+  if ((m = /^(\d+)$/.exec(token))) return { value: [Number(m[1]), 1] };
+  if ((m = /^(\d+)\/(\d+)$/.exec(token)) || (m = /^(\d+)-(\d+)\/(\d+)$/.exec(token))) {
+    const [whole, n, d] = m.length === 4 ? [Number(m[1]), Number(m[2]), Number(m[3])] : [0, Number(m[1]), Number(m[2])];
+    if (d === 0) return { error: `${quoted}: can’t divide by 0` };
+    return { value: simplify([whole * d + n, d]) };
+  }
+  if ((m = /^(\d*)\.(\d+)$/.exec(token))) {
+    const eighths = Number(token) * 8;
+    if (Math.abs(eighths - Math.round(eighths)) > 1e-9) return { error: `${quoted}: use halves, quarters or eighths` };
+    return { value: simplify([Math.round(eighths), 8]) };
+  }
+  return { error: `${quoted} isn’t a number` };
+}
+
+export function parseData(text, { max = LINEPLOT.typedMax, span = LINEPLOT.typedSpan, top = LINEPLOT.typedTop } = {}) {
+  let t = String(text ?? '');
+  for (const [glyph, plain] of Object.entries(VULGAR)) t = t.replaceAll(glyph, ` ${plain}`);
+  t = t.replace(/[\u2044\u2215]/g, '/').replace(/\s*\/\s*/g, '/');
+  const values = [];
+  for (const chunk of t.split(/[,;\n]+/)) {
+    const tokens = chunk.trim().split(/\s+/).filter(Boolean);
+    for (let i = 0; i < tokens.length; i++) {
+      let token = tokens[i];
+      // "1 1/4": a whole number, then a fraction under 1
+      const next = /^(\d+)\/(\d+)$/.exec(tokens[i + 1] ?? '');
+      if (/^\d+$/.test(token) && next && Number(next[1]) < Number(next[2])) {
+        token = `${token}-${tokens[i + 1]}`;
+        i += 1;
+      }
+      const got = parseValue(token);
+      if (got.error) return { error: got.error };
+      const [, d] = got.value;
+      if (!MARK_DENS.includes(d)) return { error: `“${token.replace('-', ' ')}”: use halves, quarters or eighths` };
+      if (valueOf(got.value) > top) return { error: `“${token.replace('-', ' ')}”: use numbers up to ${top}` };
+      values.push(got.value);
+    }
+  }
+  if (!values.length) return { error: 'Type at least one value' };
+  if (values.length > max) return { error: `That’s ${values.length} values; use ${max} or fewer` };
+  const sorted = [...values].sort(compare);
+  if (valueOf(sorted.at(-1)) - valueOf(sorted[0]) > span) {
+    return { error: `${formatFraction(sorted[0])} to ${formatFraction(sorted.at(-1))} is too wide: keep them within ${span}` };
+  }
+  return { values };
+}
+
+// The data as text, ready to edit: "1/4, 1/2, 1 1/4"
+export const formatData = (values) => values.map(formatFraction).join(', ');
+
 // Random data for the line plot: 'halves', 'quarters', 'eighths' or 'mixed',
 // 6 to 12 values. The fair share always lands on a mark.
 export function randomDataSet(difficulty = 'quarters', { rng = Math.random, count } = {}) {

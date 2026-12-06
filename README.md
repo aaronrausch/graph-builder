@@ -13,7 +13,7 @@ Graph Builder is a projector tool for teaching the coordinate grid, number patte
 - **Solve:** the class names a point, or says where a point goes, and then you reveal it. There is an optional timer.
 - **Find:** find every point that fits a rule, such as x + y = 7.
 - **Missing:** one number is missing, from a point or from a pattern. Find it.
-- **Line plot:** X's stack over a number line in halves, quarters or eighths. Share it out, add it up, or find most minus least.
+- **Line plot:** X's stack over a number line in halves, quarters or eighths. Share it out, add it up, or find most minus least. Use random data, or type in your class's own (up to 30 values, like `1/2, 3/4, 1 1/4`).
 
 **Story**, the switch beside the modes, gives the numbers a real-world meaning: a map of a town, earning money, a recipe, a growing plant or a trip for the grid, and beakers, ribbon, rain or bugs for the line plot.
 
@@ -73,7 +73,8 @@ This works without the internet, so it is also a backup if the school network bl
 - Press **P** (or the Pause button under the grid) to stop a walk, a fill or a share-out partway and talk about it, and **P** again to go on.
 - **Slow**, at the bottom left, gives the class time to count along with a walk.
 - The button with two sliders at the top right opens **Settings**: light or dark, a background, point colors, the grid's **Quadrants** (first only, or all four with 0 in the middle), point labels (every point, only the newest, or none), whether guides stay or fade, thin, medium or thick grid lines, Solve's timer and the sounds.
-- The app remembers your choices (mode, speed, colors, story, Settings) in this browser on this computer.
+- The app remembers your choices (mode, speed, colors, story, Settings) in this browser on this computer. Line plot data you type in is not saved.
+- **A link with your class's line plot data:** put the values in the address, separated by commas, and bookmark it, like `https://your-name.github.io/graph-builder/?mode=lineplot&data=1/2,3/4,3/4,1-1/4`. Write a mixed number with a dash (`1-1/4`). Add `&ask=total` or `&ask=spread` to start on Total or Most minus least.
 
 ## Add a story
 
@@ -130,7 +131,7 @@ Press **?** in the app to see these on screen. The Help page lists them too.
 | ? | Show or hide the shortcut sheet |
 | Esc | Close a menu, the shortcut sheet or Settings |
 
-Shortcuts do nothing while you are typing in a number box, so typing a number never sets one off.
+Shortcuts do nothing while you are typing in a box, so typing never sets one off. In a number box, press **Enter** to use the number, then **Esc** to leave the box, and **Space** plots again. In Line plot's **Type data** box, **Enter** uses the values and leaves the box for you.
 
 ## Troubleshooting
 
@@ -158,7 +159,7 @@ js/stage.js           the grid: its scale, points, labels, guides, lines and ste
 js/walk.js            the walk (over x, then up y) and the drop (two terms become a point)
 js/anim.js            easing, timing and the clock that Pause stops
 js/math.js            the grid math (points, patterns, Find's rules, Missing), with no drawing
-js/fractions.js       the line plot math (stacks, totals, the fair share), with no drawing
+js/fractions.js       the line plot math (stacks, totals, the fair share, reading typed data), with no drawing
 js/ui.js              number boxes, cards and the working on the right
 js/sound.js           every sound (made in code, no audio files)
 js/modes/             one file per mode, plus shared.js for what several modes use

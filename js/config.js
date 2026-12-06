@@ -97,6 +97,9 @@ export const LINEPLOT = {
   plotMax: 6,           // the whole plot takes no longer than this
   shareMax: 8,          // the share-out takes no longer than this
   maxX: 14,             // tallest stack the stage makes room for
+  typedMax: 30,         // typed-in data: at most this many values (a class)
+  typedSpan: 5,         // and the biggest at most this much more than the smallest
+  typedTop: 100,        // and nothing bigger than this
 };
 export const MARKS = { 2: 'Halves', 4: 'Quarters', 8: 'Eighths' };
 export const STEP_WORDS = { 1: ['whole', 'wholes'], 2: ['half', 'halves'], 4: ['quarter', 'quarters'], 8: ['eighth', 'eighths'] };
